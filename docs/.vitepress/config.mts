@@ -32,6 +32,9 @@ const workflowsSidebar = [
       { text: 'HDMI', link: '/workflows/workflow-hdmi' },
       { text: 'DexMachina', link: '/workflows/workflow-dexmachina' },
       { text: 'FlashCHORD (GPU)', link: '/workflows/workflow-chord' },
+      { text: 'DexRetargetBench (H2R)', link: '/workflows/workflow-h2r' },
+      { text: 'MJWP scenes on the CPU (mjbatch)', link: '/workflows/workflow-mjbatch' },
+      { text: 'UniSim (CPU)', link: '/workflows/workflow-unisim' },
     ],
   },
 ];

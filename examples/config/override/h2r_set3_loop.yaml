@@ -1,0 +1,50 @@
+# @package _global_
+# DexRetargetBench, Set 3: the online recipe of h2r_set3.yaml with a loop on
+# the targets, which makes the bench's wrist servos act 4 times as stiff about
+# the plan. A smoother wrist than h2r_set3.yaml at slightly lower success
+# (docs/workflows/workflow-h2r.md).
+
+# The planner steps at 1/150 s (the task: 1/300 s).
+physics_dt: 0.006666666666666667
+# Every fingertip the demonstration has on the object is held, at its pad
+# point, to its place on the nearest part of the object as the reference's
+# grip pose has it, wherever the object now is; in place of the fingertip term.
+tip_rew_scale: 0.0
+contact_form: pads
+contact_rew_scale: 2.0
+# A tick whose best plan expects the object more than 2 cm or 0.2 rad off is
+# planned again with more noise, up to 4 times; not once the object is 15 cm
+# or 1.5 rad off, which is past saving.
+max_retries: 4
+retry_tolerance: 0.02
+retry_rot_tolerance: 0.2
+retry_lost_tolerance: 0.15
+retry_lost_rot_tolerance: 1.5
+# Two grasps the recorded hand does not show, in the reference the controller
+# builds: a thumb and one finger that alone touch a part thinner than 3 cm go
+# onto its two faces; where the human hand is wrapped around the object with
+# the palm within 3 cm, the robot's palm is drawn onto it.
+reference:
+  pinch_thickness: 0.03
+  palm_reach: 0.03
+  palm_joints: 2
+  # The wrist's servo compensation in the reference is low-passed at 2 Hz.
+  servo_wrist_rotation_hz: 2
+  servo_wrist_position_hz: 2
+# The targets are computed from the bench's state at 30 Hz so that the wrist
+# servos act with 4 times their stiffness and twice their damping about the
+# planned rows; the wrist residual is low-passed and each iteration moves the
+# plan half of the way to the samples' mean.
+inner_hz: 30
+wrist_gain_scale: 4
+wrist_damping_scale: 2
+wrist_action_ema: 0.35
+update_rate: 0.5
+# When a tick is planned again, half of the first samples are drawn around a
+# plan found in worlds whose wrist servos are twice as stiff again.
+gain_wrist: 2
+# The planner worlds leave out a hand that takes no part in the task.
+planner_idle_hand: false
+# An object that cannot stand where the demonstration leaves it is held by
+# the fingertips that grip it, as far as the bench's hand limits allow.
+hold_unsupported: true

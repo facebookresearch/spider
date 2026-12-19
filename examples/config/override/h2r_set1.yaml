@@ -1,0 +1,53 @@
+# @package _global_
+# DexRetargetBench, Set 1: plan ahead, then track (examples/plan_h2r.py, then
+# examples/run_h2r.py). Before the evaluation a plan of the case is built in
+# the planner's own world, going back when an object slips, and rehearsed
+# under other seed disturbances; the evaluation replays a plan whose
+# rehearsals all pass and tracks any other closed loop. The numbers behind
+# every line are in docs/workflows/workflow-h2r.md.
+
+# The planner steps at 1/150 s (the task: 1/300 s).
+physics_dt: 0.006666666666666667
+# The reward adds the norms of the tracked groups and keeps the hand links on
+# the object where the reference touches it, in place of the fingertip term.
+tip_rew_scale: 0.0
+reward_form: sum
+contact_rew_scale: 2.0
+# The first tick is planned to convergence: a clip can begin in motion.
+first_iterations: 30
+# A tick whose best plan expects the object more than 2 cm or 0.2 rad off is
+# planned again with more noise, up to 4 times, in the build and in tracking.
+max_retries: 4
+retry_tolerance: 0.02
+retry_rot_tolerance: 0.2
+# Where an object starts in a hand and would not stay, the reference searches
+# its first pose and finger targets. A reference built beforehand needs
+# --config.initial-search 32 (another is refused: reference_check).
+reference:
+  initial_search: 32
+# Up to 3 plans, until one is replayable or passes the bench's rules in its
+# own run with half their margin to spare; an attempt that has planned more
+# than 4 times the clip's ticks makes no further return.
+build:
+  attempts: 3
+  margin: 0.5
+  max_work: 4.0
+# A kept plan that still fails in its own run is rehearsed closed loop, 4
+# times tracked and 4 times online with the fallback below; the record says
+# which to follow.
+rehearse:
+  decide: 4
+# When the plan is not used, the case is planned online with the fingertip
+# form of the Set 3 recipe and a converged first tick.
+fallback:
+  tip_rew_scale: 2.0
+  tip_grip: true
+  tip_free: 0.0
+  reward_form: norm
+  contact_rew_scale: 0.0
+  max_retries: 4
+  retry_tolerance: 0.02
+  retry_rot_tolerance: 0.2
+  retry_lost_tolerance: 0.15
+  retry_lost_rot_tolerance: 1.5
+  first_iterations: 30

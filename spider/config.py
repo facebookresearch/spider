@@ -53,7 +53,7 @@ class Config:
     load_config_path: str = ""
 
     # === SIMULATOR CONFIGURATION ===
-    simulator: str = "cpu"  # "cpu" | "mjwp" | "mjwp_cons" | "mjwp_eq" | "mjwp_cons_eq" | "isaac" | "mujoco" | "kinematic" | "chord" | ...
+    simulator: str = "cpu"  # "cpu" | "mjwp" | "mjwp_cons" | "mjwp_eq" | "mjwp_cons_eq" | "isaac" | "mujoco" | "kinematic" | "chord" | "mjbatch" | "unisim" | ...
     device: str = "cuda:0"
     # Simulation timing
     sim_dt: float = 0.01  # simulation timestep
@@ -456,7 +456,7 @@ def process_config(config: Config):
         config.data_path = f"{processed_dir_robot}/trajectory_kinematic.npz"
 
     # get model data
-    if config.simulator == "mjwp":
+    if config.simulator in ("mjwp", "mjbatch", "unisim"):
         model = mujoco.MjModel.from_xml_path(config.model_path)
         config.nq = model.nq
         config.nv = model.nv

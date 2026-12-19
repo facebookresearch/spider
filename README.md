@@ -34,6 +34,7 @@
 
 ## News
 
+- **2026-12-18:** SPIDER on [DexRetargetBench](https://dexretargetbench.github.io/): the sampling MPC runs as a closed-loop controller of the benchmark's evaluation server, on CPU only. Set 1 (40 of 50 cases): SR-Mean / SR-Max **99.9 / 97.9** against the benchmark's Baseline at 34.8 / 23.0; Set 3 test split (1,238 cases): **98.5 / 95.3** against 79.0 / 72.4. The HOT3D cases are not run yet. See the [DexRetargetBench workflow](#dexretargetbench-workflow).
 - **2026-11-17:** New [CPU workflow](docs/workflows/workflow-cpu.md), now the default (`simulator=cpu`): SPIDER's sampling MPC on MuJoCo's CPU batch API, no GPU needed. It retargets **267 of 277 [ARCTIC](https://arctic.is.tue.mpg.de) sequences** onto two Sharpa hands, goes back and plans again when the object slips, and shows the motion being optimized and its planned traces in Viser. The scenes and runs are in the [example dataset](https://huggingface.co/datasets/retarget/retarget_example) (`processed/chord`); a [FlashCHORD GPU twin](docs/workflows/workflow-chord.md) runs the same loop on NVIDIA's FlashCHORD environment. [Try it](#cpu-workflow).
 - **2026-09-22:** Released [SPIDER retarget_full](https://huggingface.co/datasets/retarget/retarget_full): **7,876 successful trajectories** from 2,885 source episodes across four datasets and four robot hands. [Download and inspect with Viser](#released-dataset).
 
@@ -84,7 +85,8 @@ This code base provides the following pipeline from human video to robot actions
 - First general **physics-based** retargeting pipeline for both dexterous hand and humanoid robot.
 - Supports 9+ robots and 6+ datasets out of the box.
 - Seemless integration with RL training and data augmentation for BC pipeline.
-- Native support for multiple simulators (MuJoCo on the CPU, Mujoco Wrap, Genesis, FlashCHORD) and multiple downstream training pipelines (HDMI, DexMachina).
+- Native support for multiple simulators (MuJoCo on the CPU, Mujoco Wrap, Genesis, FlashCHORD, UniSim) and multiple downstream training pipelines (HDMI, DexMachina).
+- Runs as a closed-loop controller of an external physics server ([DexRetargetBench](https://dexretargetbench.github.io/)), CPU only.
 - Sim2real ready.
 
 ![](figs/embodiment_support.png)
@@ -192,6 +194,8 @@ SPIDER is designed to support multiple workflows depending on your simulator of 
 - We also support [Genesis](https://genesis.github.io/) simulator with [DexMachina](https://github.com/MandiZhao/dexmachina), workflow is useful for further training a policy with RL for dexterous hand.
 - [HDMI](https://github.com/lecar-lab/hdmi) workflow supports humanoid robot retargeting + RL workflow with humanoid-object interaction tasks. It use [MjLab](https://github.com/mujocolab/mjlab) as its backend simulator.
 - [ManipTrans](https://github.com/ManipTrans/ManipTrans) workflow supports dexterous hand retargeting with IsaacGym.
+- The mjbatch workflow runs the retargeting loop and the scenes of the MJWP workflow on CPU threads, without a GPU: on MuJoCo's batch API or on [UniSim](https://github.com/unilabsim/unisim), chosen by name.
+- [DexRetargetBench](https://dexretargetbench.github.io/) (H2R) workflow runs SPIDER as a closed-loop controller of the benchmark's evaluation server. It needs no GPU: the planner's worlds are MuJoCo's CPU batch API or [UniSim](https://github.com/unilabsim/unisim), chosen by name behind one interface.
 
 ### CPU Workflow
 
@@ -334,6 +338,75 @@ pip install --ignore-requires-python --no-deps -e .
 python examples/run_maniptrans.py
 ```
 
+### MJWP Scenes on the CPU (mjbatch) Workflow
+
+Please refer to [mjbatch workflow](docs/workflows/workflow-mjbatch.md) for details.
+
+- the retargeting loop of the MJWP workflow on CPU worlds: same scenes, robots, references, optimizer and rewards;
+  no GPU and no Warp
+- worlds by name: `simulator=mjbatch` (MuJoCo's batch API, the default: MuJoCo is all it needs) or
+  `simulator=unisim` ([UniSim](https://github.com/unilabsim/unisim), see the
+  [UniSim workflow](docs/workflows/workflow-unisim.md))
+- not the [CPU workflow](#cpu-workflow) above (Sharpa hands on FlashCHORD-exported scenes, with a control law of
+  its own): this one takes the trial folders of any dataset and robot of the MJWP workflow
+- contact guidance is not supported
+
+```bash
+# environment: the CPU workflow's with MuJoCo 4.0 or later and pandas, see the workflow page
+.venv-cpu/bin/python examples/run_mjbatch.py +override=gigahand \
+    task=p36-tea embodiment_type=bimanual data_id=0 robot_type=xhand
+# a lighter budget, half the samples: about 28 s instead of 52 s for this clip on 24 cores
+# (both timed with show_viewer=false save_video=false; rendering the video adds to either)
+.venv-cpu/bin/python examples/run_mjbatch.py "+override=[gigahand,light]" \
+    task=p36-tea embodiment_type=bimanual data_id=0 robot_type=xhand
+# the viewer stays up after a run; add show_viewer=false for a run that ends by itself
+```
+
+### DexRetargetBench Workflow
+
+Please refer to [DexRetargetBench workflow](docs/workflows/workflow-h2r.md) for details.
+
+- the benchmark's server owns the physics; `examples/run_h2r.py` reads the true state every control tick, plans
+  from it in a batch of planner worlds and sends joint targets (two Sharpa Wave hands on free wrists)
+- CPU only; planner worlds by name: `simulator=mjbatch` (MuJoCo's CPU batch API, the default) or
+  `simulator=unisim` (the benchmark's own engine)
+
+```bash
+# the benchmark (https://github.com/DexRetargetBench/h2r-bench) keeps its own environment;
+# the controller runs in a second one with MuJoCo 4.0.1, apart from the environment of `uv sync`
+uv venv --python 3.12 .venv-h2r
+uv pip install --python .venv-h2r/bin/python "mujoco==4.0.1" numpy scipy omegaconf loguru tyro
+uv pip install --python .venv-h2r/bin/python <bench>/packages/h2r-io
+uv pip install --python .venv-h2r/bin/python --no-deps -e .
+
+# Set 3 (online): start the benchmark's evaluate-server on a task, then
+.venv-h2r/bin/python examples/run_h2r.py --socket <socket> --task <task> +override=h2r_set3 output_dir=<out>
+
+# Set 1 (a plan of the case is built first, then replayed or tracked)
+.venv-h2r/bin/python -m spider.preprocess.h2r_reference --task <task> --output <builds> --config.initial-search 32
+.venv-h2r/bin/python examples/plan_h2r.py --task <task> +override=h2r_set1 reference_dir=<builds> output_dir=<builds>
+.venv-h2r/bin/python examples/run_h2r.py --socket <socket> --task <task> +override=h2r_set1 \
+    reference_dir=<builds> plan_dir=<builds> output_dir=<out>
+```
+
+Success rates and AUC in %, ten evaluation seeds per case, benchmark commit `95f0c91`. The Baseline is the
+benchmark's own on the same cases; the HOT3D cases of both suites are not run.
+
+| Suite | Method | SR-Mean | SR-Max | SR-Obj-Mean | SR-Obj-Max | AUC10 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Set 1 `v0.4`, 40 of 50 cases | Baseline | 34.8 | 23.0 | 64.8 | 48.5 | 70.6 |
+| | SPIDER `+override=h2r_set1` | **99.9** | **97.9** | **99.9** | **97.9** | **92.1** |
+| Set 3 `set3-v0.1` test, 1,238 cases | Baseline | 79.0 | 72.4 | 85.6 | 74.1 | 83.9 |
+| | SPIDER `+override=h2r_set3` | **98.5** | 95.3 | **98.5** | 95.6 | **93.8** |
+| | SPIDER `+override=h2r_set3_loop` | **98.5** | **95.6** | **98.5** | **95.8** | 93.7 |
+
+The Set 1 row is the mean over three planner seeds (0, 10, 20; SR-Max between 96.0 and 99.5): a single build
+gives one of the three. The Set 3 recipes were tuned on the train split only and the test split was run once.
+Still behind the Baseline: contact chattering on Set 1 and, on the Set 3 test split, for `h2r_set3`; and wrist
+smoothness on Set 3, where the loop variant brings wrist rotation jerk under the Baseline's and angular
+acceleration close to it but leaves wrist acceleration and jerk above. Per-case tables, recorded rollouts and
+one video per case are in the example dataset under `processed/dexretargetbench/`.
+
 ## Remote Development
 
 ```bash
@@ -359,6 +432,7 @@ We expect everyone to follow the Contributor Covenant Code of Conduct in `CODE_O
 - Thanks Haoyang Weng for the help with the [HDMI workflow](https://github.com/lecar-lab/hdmi) for SPIDER + Sim2real RL.
 - Inverse kinematics design is ported from [GMR](https://github.com/YanjieZe/GMR) and [LocoMujoco](https://github.com/robfiras/loco-mujoco).
 - Dataset processing is ported from [Hot3D](https://github.com/facebookresearch/hot3d), [Oakinkv2](https://github.com/oakink/OakInk2), [Maniptrans](https://github.com/ManipTrans/ManipTrans), [Gigahands](https://github.com/Gigahands/Gigahands).
+- The DexRetargetBench workflow is written against [DexRetargetBench](https://github.com/DexRetargetBench/h2r-bench) and [UniSim](https://github.com/unilabsim/unisim); thanks to their authors for the benchmark, its baselines and the simulator.
 - Visualization inspired by other good sampling repo like [Hydrax](https://github.com/vincekurtz/hydrax) and [Judo](https://github.com/bdaiinstitute/judo).
 
 

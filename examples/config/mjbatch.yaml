@@ -1,0 +1,9 @@
+# @package _global_
+# examples/run_mjbatch.py: the default configuration on CPU worlds.
+# simulator: mjbatch (MuJoCo's own batch API) or unisim (UniSim's worlds).
+defaults:
+  - default
+  - _self_
+
+simulator: mjbatch
+device: cpu

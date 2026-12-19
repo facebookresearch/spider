@@ -1,0 +1,262 @@
+# SPIDER as a closed-loop controller of DexRetargetBench (examples/run_h2r.py):
+# sampling MPC that plans from the bench's true state at every control tick.
+# Every setting is read by run_h2r.py (and by plan_h2r.py and rehearse_h2r.py,
+# which build and rehearse an offline plan); none is a field of
+# spider.config.Config. These are the defaults; the recipes are the overlays
+# in override/ (+override=h2r_set1, h2r_set3, h2r_set3_loop), and
+# docs/workflows/workflow-h2r.md has their numbers.
+
+# === TASK ===
+# The simulator backend of the planner worlds: "mjbatch" (SPIDER's own worlds
+# on mujoco.batch, spider.simulators.h2r), "unisim" (UniSim, the benchmark's
+# engine, spider.simulators.h2r_unisim; an optional install), or "none": send
+# the reference's targets unchanged (the kinematic replay). The plan's own
+# world and its rehearsals run in the same backend.
+simulator: mjbatch
+# The task directory (--task overrides it); empty with --case: the task of that
+# case in the suite suite_dir.
+task_dir: ""
+suite_dir: ""
+# The task's reference.npz (spider.preprocess.h2r_reference) is in reference_dir,
+# or in reference_root/<case or task directory name> (a case id with / as - and
+# + as _). With neither, or when the file is not there, the controller builds
+# the reference itself before it connects, with reference_workers processes
+# beside its own, into <output>/reference.
+reference_dir: ""
+reference_root: ""
+reference_workers: 8
+# Fields of spider.preprocess.h2r_reference.ReferenceConfig for a reference the
+# controller builds, e.g. reference.initial_search=32 (empty: its defaults).
+reference: {}
+# A reference that is given must be the one this run would build: its record
+# of the task, of these settings (reference, hold_unsupported) and of the
+# module's revision is compared, and the run stops before it connects when
+# they differ. false: the file is used as it is.
+reference_check: true
+# An object that cannot stand where the demonstration leaves it falls whenever
+# the human hand is not on it. true: in the reference the controller builds
+# (for one built beforehand: the module's --hold), the fingertips that grip it
+# stay on it before the human's grip and after the human lets go, as far as
+# the bench's hand limits allow (spider.preprocess.h2r_hold).
+hold_unsupported: false
+# An offline plan of the task (examples/plan_h2r.py), plan_dir/plan.npz or
+# plan_root/<case or task directory name>/plan.npz; neither: none. A plan whose
+# rehearsals all pass is replayed; one that passes the bench's rules in its
+# own run is tracked closed loop (the residual is added to its targets, the
+# reward tracks its states); one that fails them is tracked or dropped as its
+# build decided (rehearse.decide).
+plan_dir: ""
+plan_root: ""
+# When a plan was to be used and is dropped, the episodes are planned online,
+# and the settings chosen for tracking a plan need not be the best for that.
+# fallback holds the settings of the online planner that differ then, e.g.
+# fallback.tip_rew_scale=1.0 (empty: none). Only settings of the online
+# planner: not the simulator, the paths, the plan's own settings or ctrl_dt.
+fallback: {}
+# Records of the run: settings.json, summary.json, episode_<id>.npz. By default
+# output_root/<case or task name>-<simulator>-<time>; without an output_root a
+# new directory run-<simulator>-<time> beside a given reference, or under
+# outputs/h2r.
+output_dir: ""
+output_root: ""
+seed: 0 # of the sampling, together with the bench's controller seed
+
+# === TIMING ===
+# The control period is a whole number of the bench's physics steps (1/300 s).
+# Every period the plan is optimised again from the bench's state.
+ctrl_dt: 0.03333333333333333
+physics_dt: null # step of the planner worlds; null: the task's
+# false: the planner worlds leave out a hand that takes no part in the task
+# (simulator=mjbatch only). Its coordinates are held, the task's hands and
+# objects move as before (to round-off), and a one-hand task plans faster.
+planner_idle_hand: true
+knot_dt: 0.2
+horizon: 0.4
+# The reference's targets are meant to be sent continuously; the target held
+# over a control period is the reference's at this fraction of the period.
+target_phase: 0.5
+
+# === STIFF SERVOS: A LOOP ON THE TARGETS ===
+# The bench's servos are soft and their gains are fixed, but the controller
+# sees the state every period it chooses. With inner_hz > 0 the targets are
+# computed from every frame at that rate, so that the wrist servos act with
+# their gains times these scales about the planned rows, which then are
+# set-points along the motion the reference made its targets for
+# (spider/simulators/h2r_loop.py). The plan is still made every ctrl_dt, and
+# the planner worlds run the same loop on their own state. Off: inner_hz 0, or
+# both scales 1.
+inner_hz: 0
+wrist_gain_scale: 1.0 # stiffness of the wrist servos, translation and rotation
+wrist_damping_scale: 1.0
+
+# === OPTIMIZER ===
+# The planning time is proportional to num_samples x max_num_iterations.
+# max_num_iterations=0 replays the reference through the planner worlds.
+num_samples: 128
+max_num_iterations: 4
+# Iterations of the first control tick, whose plan starts from the reference's
+# targets alone (0: as every tick). Nothing has been sent yet and the physics
+# waits, so a clip that begins in motion can be met with a converged plan.
+first_iterations: 0
+temperature: 0.3
+first_ctrl_noise_scale: 0.5
+last_ctrl_noise_scale: 1.0
+# Each iteration moves the plan this share of the way to the samples' weighted
+# mean (1: SPIDER's update, the mean itself). A smaller share averages the
+# sampling noise over the iterations and ticks, for a smoother plan.
+update_rate: 1.0
+exploit_ratio: 0.01
+exploit_noise_scale: 0.01
+# Residual noise per knot: wrist position [m], wrist rotation [rad], fingers [rad].
+pos_noise_scale: 0.01
+rot_noise_scale: 0.01
+joint_noise_scale: 0.10
+# Largest residual, in the same units. The wrist servo is soft (300 N/m,
+# 20 Nm/rad): a wrist residual is a force, 3 N per centimetre.
+pos_residual_limit: 0.10
+rot_residual_limit: 0.5
+joint_residual_limit: 0.8
+# The applied wrist residual is an exponential moving average of the planned
+# one (the weight of the last applied residual; null: no filter). A wrist made
+# stiff by the loop on the targets follows every change of its set-point at
+# once, the plan's tick-to-tick jitter included. The rollouts apply the same
+# filter.
+wrist_action_ema: null
+
+# === SEARCHING HARDER ===
+# When even the best sample expects the object further than retry_tolerance
+# [m] from its reference over the horizon, or turned (its joints included)
+# more than retry_rot_tolerance [rad], the tick is planned again from the best
+# plan with retry_noise_gain x the noise per retry, up to max_retries times
+# (0: off).
+max_retries: 0
+retry_tolerance: 0.04
+retry_rot_tolerance: 0.35
+retry_noise_gain: 1.5
+# No retries at a tick where the object is already further than
+# retry_lost_tolerance [m] from its reference, or turned (its joints included)
+# more than retry_lost_rot_tolerance [rad] (0: that limit is off): a lost object
+# is not saved by planning the tick again.
+retry_lost_tolerance: 0.0
+retry_lost_rot_tolerance: 0.0
+# The bench's wrist servos are soft: the reference's targets give way under a
+# load. When a tick is planned again (max_retries), a search in planner worlds
+# whose wrist servos are gain_wrist times as stiff, with a plan of its own
+# kept from tick to tick, is brought back as the targets that give the same
+# servo forces, and half of the first iteration's samples are drawn around
+# it. With a loop on the targets the multiplier is of the loop's gains (at
+# most 2 then). 1: off.
+gain_wrist: 1.0
+
+# === REWARD: SPIDER's tracking cost ===
+base_pos_rew_scale: 1.0 # wrist position
+base_rot_rew_scale: 0.3 # wrist rotation
+joint_rew_scale: 0.01 # finger joints
+# Not in SPIDER's cost: the distance [m] of each fingertip of the task's hands
+# from its place (0: off). Its place is where the reference motion has it,
+# and where the demonstration's fingertip touches an object, that point
+# carried by the object to wherever it is now: the hand then stays on an
+# object that has left its path.
+tip_rew_scale: 1.0
+# tip_grip: the places are those of the reference's grip pose (the touching
+# pads pressed into the objects) instead of its penetration-free motion.
+# tip_free: the weight of a fingertip that does not touch, relative to one
+# that does (0: only touching fingertips are in the cost).
+tip_grip: false
+tip_free: 1.0
+pos_rew_scale: 1.0 # object position
+rot_rew_scale: 0.3 # object rotation and object joints
+vel_rew_scale: 0.0001
+# "norm": one norm over all weighted differences (SPIDER's); "sum": the norms
+# of every object, object joint, wrist, fingertip and of the finger joints,
+# added, so that one object far off does not take the weight from the rest.
+reward_form: norm
+# The hand on the object where the reference holds it: points of the hand have
+# a place on an object part, and the cost is how far they are from it on the
+# part as it really is (0: off). contact_form chooses the points:
+#   links  wherever a hand link of the reference is within contact_margin [m]
+#          of an object part, the touching point is kept on both; the reward
+#          loses contact_rew_scale times the summed distance [m] between the
+#          two copies of every point (override/h2r_set1.yaml).
+#   pads   every fingertip's pad point has its place on the nearest part where
+#          the reference's grip pose puts it; contact_rew_scale [per m] times
+#          the distance of every pad whose human fingertip touches, under the
+#          tracking norm (override/h2r_set3.yaml).
+# The fingertip term above is a third form of the same idea: use one of the
+# three at a time.
+contact_rew_scale: 0.0
+contact_form: links
+contact_margin: 0.002
+terminal_rew_scale: 1.0
+
+# === EXECUTION ===
+# Each episode (evaluation seed) plans in its own process with num_threads
+# threads (0: the cores divided by the episodes). parallel=false plans the
+# episodes one after another in the controller's process.
+parallel: true
+num_threads: 0
+pin_cpus: true # each episode's process keeps to num_threads CPUs of its own
+log_every: 30 # control steps between progress lines
+
+# === REHEARSAL (examples/rehearse_h2r.py) ===
+# An open-loop plan (the targets of every control tick) is sent to `count`
+# worlds of the planner's simulator, each with a seed disturbance of its own
+# (as the server's: a random acceleration of every free object, drawn anew
+# every hold_s), and every replay is scored by the bench's success rules with
+# `margin` x its thresholds. A plan whose replays all pass can be sent as it
+# is.
+rehearse:
+  count: 64
+  # A kept plan that fails the bench's rules in its own world: `decide`
+  # closed-loop runs of tracking it and as many of planning online with the
+  # `fallback` settings, under the same seed disturbances, scored at the
+  # bench's thresholds; the build records which passes more often (SR-Mean
+  # first, then SR-Max; a tie is tracking) and the controller follows it.
+  # 0: not rehearsed, and such a plan is not used.
+  decide: 0
+  margin: 0.8
+  hold_s: 0.03333333333333333
+  linear_std: 0.1 # [m/s2]
+  angular_std: 0.3 # [rad/s2]
+
+# === OFFLINE PLAN (examples/plan_h2r.py) ===
+# The controller run against the planner's own world, under a seed disturbance
+# of its own, before the evaluation; its targets become the nominal of the
+# online controller (plan_root / plan_dir).
+build:
+  seed: 0 # of the plan's own seed disturbance and of its sampling
+  # Going back: an object further than back_tolerance [m] from its reference
+  # (the bench's distance: the mean over its surface points) or turned (its
+  # joints included) more than back_rot_tolerance [rad] for back_frames control
+  # ticks is slipping. The slip began after the last tick at which every object
+  # was within calm_tolerance and calm_rot_tolerance, at most onset_seconds
+  # before it was noticed. The run returns to backtrack_seconds before that,
+  # backtrack_growth [s] further on each further try at the same place, up to
+  # max_backtracks tries per place and max_returns returns in all; the stretch
+  # is then planned again with new samples.
+  back_tolerance: 0.04
+  back_rot_tolerance: 0.44
+  back_frames: 2
+  calm_tolerance: 0.015
+  calm_rot_tolerance: 0.17
+  onset_seconds: 1.0
+  backtrack_seconds: 0.5
+  backtrack_growth: 0.5
+  max_backtracks: 6
+  max_returns: 80
+  # A budget of work for one attempt: once it has planned more than max_work
+  # times the clip's control ticks (the clip's own and those planned again
+  # after returns) it makes no further return and runs to the end. Counted in
+  # ticks, so the plan is the same on any machine. 0: no budget.
+  max_work: 0.0
+  # Every plan is rehearsed (`rehearse`). Up to `attempts` plans (seed,
+  # seed + 1, ...) are made until one is good enough.
+  # margin 0: until every replay of one passes all four success rates, or a
+  # plan that passes them itself has no passing replay at all (it will be
+  # tracked). Kept: the plan whose replays pass most often.
+  # margin > 0: until every replay passes (the plan is replayed), or the plan
+  # passes the rules itself with room to spare: its margin, the largest error
+  # over its limit among the bench's rules, is at most `margin` (it is
+  # tracked). Kept: a replayable plan, else the one with the smallest margin.
+  attempts: 2
+  margin: 0.0
