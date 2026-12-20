@@ -1,0 +1,8 @@
+# @package _global_
+# A lighter sampling budget for CPU runs (examples/run_mjbatch.py), laid over a
+# dataset's override: +override=[gigahand,light]. Half the samples and nothing
+# else. On sixty seeds of each of the three example clips it lost no more runs
+# than the dataset's own budget, and on the two clips that SPIDER's success
+# script reads it was level with it; the OakInk-v2 object is 2 mm further from
+# its reference (docs/workflows/workflow-mjbatch.md).
+num_samples: 512

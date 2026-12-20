@@ -1,0 +1,38 @@
+# @package _global_
+# DexRetargetBench, Set 3: the online recipe (examples/run_h2r.py alone). No
+# build: the controller makes the reference at start and plans every control
+# tick from the bench's state. The numbers behind every line are in
+# docs/workflows/workflow-h2r.md.
+
+# The planner steps at 1/150 s (the task: 1/300 s).
+physics_dt: 0.006666666666666667
+# Every fingertip the demonstration has on the object is held, at its pad
+# point, to its place on the nearest part of the object as the reference's
+# grip pose has it, wherever the object now is; in place of the fingertip term.
+tip_rew_scale: 0.0
+contact_form: pads
+contact_rew_scale: 2.0
+# A tick whose best plan expects the object more than 2 cm or 0.2 rad off is
+# planned again with more noise, up to 4 times; not once the object is 15 cm
+# or 1.5 rad off, which is past saving.
+max_retries: 4
+retry_tolerance: 0.02
+retry_rot_tolerance: 0.2
+retry_lost_tolerance: 0.15
+retry_lost_rot_tolerance: 1.5
+# Two grasps the recorded hand does not show, in the reference the controller
+# builds: a thumb and one finger that alone touch a part thinner than 3 cm go
+# onto its two faces; where the human hand is wrapped around the object with
+# the palm within 3 cm, the robot's palm is drawn onto it.
+reference:
+  pinch_thickness: 0.03
+  palm_reach: 0.03
+  palm_joints: 2
+# When a tick is planned again, half of the first samples are drawn around a
+# plan found in worlds whose wrist servos are 8 times as stiff.
+gain_wrist: 8
+# The planner worlds leave out a hand that takes no part in the task.
+planner_idle_hand: false
+# An object that cannot stand where the demonstration leaves it is held by
+# the fingertips that grip it, as far as the bench's hand limits allow.
+hold_unsupported: true
