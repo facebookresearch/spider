@@ -34,7 +34,7 @@
 
 ## News
 
-- **2026-12-18:** SPIDER on [DexRetargetBench](https://dexretargetbench.github.io/): the sampling MPC runs as a closed-loop controller of the benchmark's evaluation server, on CPU only. Set 1 (40 of 50 cases): SR-Mean / SR-Max **99.9 / 97.9** against the benchmark's Baseline at 34.8 / 23.0; Set 3 test split (1,238 cases): **98.5 / 95.3** against 79.0 / 72.4. The HOT3D cases are not run yet. See the [DexRetargetBench workflow](#dexretargetbench-workflow).
+- **2026-12-20:** SPIDER on [DexRetargetBench](https://dexretargetbench.github.io/): the sampling MPC runs as a closed-loop controller of the benchmark's evaluation server, on CPU only. Set 1 (all 50 cases): SR-Mean / SR-Max **99.9 / 98.3** against the benchmark's Baseline at 31.4 / 18.6; Set 3 test split (all 1,311 cases): **98.5 / 95.1** against 76.7 / 69.5. See the [DexRetargetBench workflow](#dexretargetbench-workflow).
 - **2026-11-17:** New [CPU workflow](docs/workflows/workflow-cpu.md), now the default (`simulator=cpu`): SPIDER's sampling MPC on MuJoCo's CPU batch API, no GPU needed. It retargets **267 of 277 [ARCTIC](https://arctic.is.tue.mpg.de) sequences** onto two Sharpa hands, goes back and plans again when the object slips, and shows the motion being optimized and its planned traces in Viser. The scenes and runs are in the [example dataset](https://huggingface.co/datasets/retarget/retarget_example) (`processed/chord`); a [FlashCHORD GPU twin](docs/workflows/workflow-chord.md) runs the same loop on NVIDIA's FlashCHORD environment. [Try it](#cpu-workflow).
 - **2026-09-22:** Released [SPIDER retarget_full](https://huggingface.co/datasets/retarget/retarget_full): **7,876 successful trajectories** from 2,885 source episodes across four datasets and four robot hands. [Download and inspect with Viser](#released-dataset).
 
@@ -390,22 +390,23 @@ uv pip install --python .venv-h2r/bin/python --no-deps -e .
 ```
 
 Success rates and AUC in %, ten evaluation seeds per case, benchmark commit `95f0c91`. The Baseline is the
-benchmark's own on the same cases; the HOT3D cases of both suites are not run.
+benchmark's own on the same cases; both suites are run in full.
 
 | Suite | Method | SR-Mean | SR-Max | SR-Obj-Mean | SR-Obj-Max | AUC10 |
 | --- | --- | --- | --- | --- | --- | --- |
-| Set 1 `v0.4`, 40 of 50 cases | Baseline | 34.8 | 23.0 | 64.8 | 48.5 | 70.6 |
-| | SPIDER `+override=h2r_set1` | **99.9** | **97.9** | **99.9** | **97.9** | **92.1** |
-| Set 3 `set3-v0.1` test, 1,238 cases | Baseline | 79.0 | 72.4 | 85.6 | 74.1 | 83.9 |
-| | SPIDER `+override=h2r_set3` | **98.5** | 95.3 | **98.5** | 95.6 | **93.8** |
-| | SPIDER `+override=h2r_set3_loop` | **98.5** | **95.6** | **98.5** | **95.8** | 93.7 |
+| Set 1 `v0.4`, all 50 cases | Baseline | 31.4 | 18.6 | 70.0 | 45.0 | 72.5 |
+| | SPIDER `+override=h2r_set1` | **99.9** | **98.3** | **99.9** | **98.3** | **92.4** |
+| Set 3 `set3-v0.1` test, all 1,311 cases | Baseline | 76.7 | 69.5 | 83.0 | 71.1 | 82.5 |
+| | SPIDER `+override=h2r_set3` | **98.5** | 95.1 | **98.5** | 95.4 | **93.7** |
+| | SPIDER `+override=h2r_set3_loop` | 98.4 | **95.4** | 98.4 | **95.6** | **93.7** |
 
-The Set 1 row is the mean over three planner seeds (0, 10, 20; SR-Max between 96.0 and 99.5): a single build
-gives one of the three. The Set 3 recipes were tuned on the train split only and the test split was run once.
-Still behind the Baseline: contact chattering on Set 1 and, on the Set 3 test split, for `h2r_set3`; and wrist
-smoothness on Set 3, where the loop variant brings wrist rotation jerk under the Baseline's and angular
-acceleration close to it but leaves wrist acceleration and jerk above. Per-case tables, recorded rollouts and
-one video per case are in the example dataset under `processed/dexretargetbench/`.
+The Set 1 row is the mean over three planner seeds (0, 10, 20; SR-Max between 96.8 and 99.6): a single build
+gives one of the three. The Set 3 recipes were tuned on the train split's cases without HOT3D only; the test
+split and the HOT3D cases of both splits were run once. Still behind the Baseline: contact chattering on Set 1
+and, on the Set 3 test split, for `h2r_set3`; and wrist smoothness on Set 3, where the loop variant brings
+wrist rotation jerk under the Baseline's and angular acceleration close to it but leaves wrist acceleration and
+jerk above. The per-case tables of every row, and the recorded rollouts with one video per case of Set 1 and of
+the Set 3 test split, are in the example dataset under `processed/dexretargetbench/`.
 
 ## Remote Development
 

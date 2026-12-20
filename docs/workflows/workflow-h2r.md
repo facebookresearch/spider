@@ -25,16 +25,19 @@ control tick, plans from it in a batch of planner worlds, and sends joint target
 `95f0c91` (`95f0c917f6a375586bf9d03b8a9b928362c76279`), MuJoCo 4.0.1, UniSim 2.9.2 with mjbatch-uni 0.3.4 for the
 optional backend. In the controller's environment only MuJoCo is pinned; the rest was what the install lines
 gave at the time: Python 3.12.13, NumPy 2.5.5, SciPy 1.18.1, OmegaConf 2.3.1, loguru 0.8.0, tyro 1.0.17 and the
-benchmark's `h2r-io` 0.3.0. Suites: `v0.4` (released suite id `069350517d35...`, 50 cases; run here: the 40
-cases without HOT3D) and `set3-v0.1` (released suite id `345287cd9167...`, 10,037 cases; run here: the 9,392
-cases without HOT3D, 8,154 train and 1,238 test).
+benchmark's `h2r-io` 0.3.0. The HOT3D cases were run on 2026-12-20 in environments made by the same lines: Set
+3's with OmegaConf 2.4.0 and the rest as named; for Set 1's, MuJoCo, NumPy, SciPy and UniSim's two packages were
+recorded, at the versions named. Suites, both run here in full: `v0.4` (released suite id `069350517d35...`, 50
+cases) and `set3-v0.1` (released suite id `345287cd9167...`, 10,037 cases: 8,726 train and 1,311 test).
 
 **Data.** The suites are built from the raw datasets with the benchmark's own tools (its `docs/suites/` and
-`docs/preprocess.md`; ARCTIC and MANO need their owners' registration, HOT3D its own). The numbers here are on
-the cases without HOT3D, for which we had no registration. Both suites were built at the benchmark's tags
-(`suite/v0.4`, `suite/set3-v0.1`) and evaluated at `95f0c91`; their task ids are those of the release records
-either way. A build is typed in a second clone of the benchmark at the suite's tag, with the environment of that
-tag (its lock file is not the evaluation commit's):
+`docs/preprocess.md`; ARCTIC and MANO need their owners' registration, HOT3D its own). The numbers here cover
+every case of both suites. Both suites were built at the benchmark's tags (`suite/v0.4`, `suite/set3-v0.1`) and
+evaluated at `95f0c91`; their task ids are those of the release records either way. The cases without HOT3D were
+run on 2026-12-17 and 18 from suites built without it, the HOT3D cases on 2026-12-20 from the full suites built
+that day; every file of the earlier cases' task and demonstration folders has the same sha256 in both (Set 1: 40
+cases, 2,304 files; Set 3: 9,392 cases, 327,739 files). A build is typed in a second clone of the benchmark at
+the suite's tag, with the environment of that tag (its lock file is not the evaluation commit's):
 
 ```bash
 git clone https://github.com/DexRetargetBench/h2r-bench.git <bench-suite>
@@ -45,16 +48,27 @@ git -C <bench-suite> checkout suite/set3-v0.1    # suite/v0.4 for Set 1
 (About a minute and 7.5 GB; the benchmark's lock takes the CUDA build of torch.)
 
 - **Set 1.** At the tag `suite/v0.4`, with `<bench-suite>/.venv/bin/h2r-bench`: `h2r-bench prepare-suite
-  suite_version=v0.4 '~suite.datasets.hot3d' suite.name=<name> workers=<n>`, then `h2r-bench check-suite <the
-  path it prints>`: 40 of the release's 50 task ids.
-- **Set 3.** `prepare-suite suite_version=set3-v0.1` builds the released suite of 10,037 cases and needs HOT3D.
-  With the HOT3D dataset removed it stops at its split step, because HOT3D's test objects then have no case. The
-  9,392-case suite of the numbers here was built at the tag `suite/set3-v0.1` by calling the benchmark's own
-  functions, with the version's split rule (a case is a test case when it scores a test object) applied to the
-  cases at hand; its 9,392 task ids are those of the release record, 8,154 train and 1,238 test. It is a large
-  build: about 109 GB of raw data, about 1.5 hours for the demonstrations on a 128-CPU machine with 45 to 60
-  workers (a worker holds up to 3.7 GB), 27 minutes to assemble the suite. A reader who has the released suite
-  runs the same tasks: give `evaluate-suite` the case ids of the published tables with `--cases-file`.
+  suite_version=v0.4 suite.name=<name> workers=<n>`, then `h2r-bench check-suite <the path it prints>`. With
+  HOT3D's data in place (fetched as the benchmark's `docs/datasets/hot3d.md` says, with its `H2R_HOT3D_ROOT` set;
+  about 8.4 GB) the check prints "50 of 50 cases of suite v0.4 match the release record (identical to the
+  official suite)". Without HOT3D, `'~suite.datasets.hot3d'` added to the first command gives 40 of the release's
+  50 task ids ("40 of 50 cases of suite v0.4 match the release record").
+- **Set 3.** At the tag `suite/set3-v0.1`, `h2r-bench prepare-suite suite_version=set3-v0.1 workers=<n>` builds
+  the released suite of 10,037 cases and needs HOT3D. Here the 645 HOT3D clips were preprocessed first, by the
+  tag's own per-sequence function into the benchmark's cache (31 minutes with at most 96 workers), where the
+  9,392 packages of the earlier build lay; the command then assembled the suite in 20 minutes: the release's
+  10,037 task ids, its split (8,726 train, 1,311 test) and its suite id. `check-suite` prints "10037 of 10037
+  cases of suite set3-v0.1 match the release record (identical to the official suite)" and ends with status 1 and
+  "The suite was built with other code than the release; build it from the tag suite/set3-v0.1 in the locked
+  environment": the tag is six commits after the commit the release record was built at, and the two differ in
+  six files of the benchmark's evaluation code and in none of the suite builder's. Without the HOT3D dataset the
+  command stops at its split step, because HOT3D's test objects then have no case; the block below builds the
+  9,392 cases without HOT3D instead (the release's task ids, 8,154 train and 1,238 test) by calling the
+  benchmark's own functions, with the version's split rule (a case is a test case when it scores a test object)
+  applied to the cases at hand. That is a large build: about 109 GB of raw data, about 1.5 hours for the
+  demonstrations on a 128-CPU machine with 45 to 60 workers (a worker holds up to 3.7 GB), 27 minutes to assemble
+  the suite. A reader who has the released suite runs the same tasks: give `evaluate-suite` the case ids of the
+  published tables with `--cases-file`.
 
 **Set 3 without HOT3D.** The benchmark's suite command with that one rule replaced, typed in `<bench-suite>` at
 the tag `suite/set3-v0.1`, with the raw-data roots of its `docs/preprocess.md` set
@@ -466,70 +480,95 @@ run once, with the recipes fixed beforehand.
 
 Success rates and AUC in %; ten evaluation seeds per case; the Baseline is the benchmark's on the same cases.
 
-**Set 1** (40 cases; mean and lowest-highest over planner seeds 0, 10, 20):
+**Set 1** (all 50 cases; mean and lowest-highest over planner seeds 0, 10, 20):
 
 | | SR-Mean | SR-Max | SR-Obj-Mean | SR-Obj-Max | AUC10-All | Processing time (x) |
 |---|---|---|---|---|---|---|
-| Baseline | 34.8 | 23.0 | 64.8 | 48.5 | 70.6 | 409.6 |
-| `h2r_set1` | 99.9 (99.8-100.0) | 97.9 (96.0-99.5) | 99.9 (99.8-100.0) | 97.9 (96.0-99.5) | 92.1 (91.9-92.2) | 36.7 (32.3-41.1) |
-| `h2r_set1 simulator=unisim` | 99.1 (97.8-99.8) | 97.6 (96.0-99.0) | 99.1 (97.8-99.8) | 97.6 (96.0-99.0) | 92.0 (92.0-92.0) | 41.1 (36.4-46.4) |
+| Baseline | 31.4 | 18.6 | 70.0 | 45.0 | 72.5 | 452.5 |
+| `h2r_set1` | 99.9 (99.8-100.0) | 98.3 (96.8-99.6) | 99.9 (99.8-100.0) | 98.3 (96.8-99.6) | 92.4 (92.3-92.5) | 35.1 (30.9-39.1) |
+| `h2r_set1 simulator=unisim` | 99.3 (98.2-99.8) | 97.9 (96.2-99.2) | 99.3 (98.2-99.8) | 97.9 (96.2-99.2) | 92.4 (92.3-92.4) | 38.6 (34.3-43.4) |
 
-Most of the spread between planner seeds is one case, the tubes (an OakInk2 clip of 7.7 s): its ten episodes pass
-SR-Mean / SR-Max 10 / 10, 9 / 4 and 10 / 10 times at the three planner seeds; the other 39 cases give 100.0 /
-98.4 with a range of 0.0 / 2.1 points. At planner seed 0, 7 plans are replayed and 33 tracked.
+The Baseline's row is the leaderboard's own for the 50 cases (its public submission scored again on them gives
+31.8 / 18.4 / 70.0 / 44.8). Most of the spread between planner seeds is one case, the tubes (an OakInk2 clip of
+7.7 s): its ten episodes pass SR-Mean / SR-Max 10 / 10, 9 / 4 and 10 / 10 times at the three planner seeds; the
+other 49 cases give 100.0 / 98.7 with a range of 0.0 / 1.6 points. At planner seed 0, 12 plans are replayed and
+38 tracked.
 
-**Set 3** (train split 8,154 cases, test split 1,238 cases). The recipes were built and tuned on the train split
-only. The four test rows were declared before any test number of these recipes existed and were run once; nothing
-was tuned, rerun or dropped on them. The last nine columns are the benchmark's ranked action-quality columns
-(lower is better): wrist acceleration [m/s²] and angular acceleration [rad/s²], wrist jerk [m/s³] and rotation
-jerk [rad/s³], finger acceleration [rad/s²] and jerk [rad/s³], hand keypoint jerk [m/s³], contact chattering
-rate, contact force fluctuation [1/s].
+The ten HOT3D cases were built and run on 2026-12-20, once per planner seed and simulator, with the recipe as it
+was fixed before they existed here; nothing was tuned on them. With the default worlds every one of their
+episodes passes SR-Mean and SR-Max at every planner seed; with UniSim's all pass SR-Mean and 297 of 300 SR-Max
+(Baseline: 20 and 0 of 100). The forty other cases are the runs of record of 2026-12-17 and 18 and were not run
+again; this tree gave three of them again at planner seed 0 with either simulator, 60 of 60 episodes equal to the
+rows of record in every column.
+
+**Set 3** (train split 8,726 cases, test split 1,311 cases). The recipes were built and tuned on the train
+split's 8,154 cases without HOT3D only. The test rows of the cases without HOT3D were declared before any test
+number of these recipes existed and were run once; nothing was tuned, rerun or dropped on them. The 645 HOT3D
+cases (572 train, 73 test) were run on 2026-12-20, once, with the two recipes as they stood; nothing was tuned on
+them on either split. The last nine columns are the benchmark's ranked action-quality columns (lower is better):
+wrist acceleration [m/s²] and angular acceleration [rad/s²], wrist jerk [m/s³] and rotation jerk [rad/s³], finger
+acceleration [rad/s²] and jerk [rad/s³], hand keypoint jerk [m/s³], contact chattering rate, contact force
+fluctuation [1/s].
 
 | | | SR-Mean | SR-Max | SR-Obj-Mean | SR-Obj-Max | AUC10 | wrist acc | wrist ang acc | wrist jerk | wrist rot jerk | finger acc | finger jerk | keypoint jerk | CCR | force fluct |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| train | Baseline | 72.9 | 75.7 | 83.8 | 77.9 | 82.9 | 1.63 | 7.75 | 31.2 | 120 | 26.4 | 901 | 86.6 | 0.30 | 6.27 |
+| train | Baseline | 71.4 | 73.4 | 81.8 | 75.6 | 81.6 | 1.63 | 7.84 | 31.3 | 121 | 26.7 | 911 | 87.7 | 0.31 | 6.27 |
+| train | `h2r_set3` | 96.8 | 92.8 | 97.0 | 93.5 | 93.2 | 2.14 | 12.12 | 39.1 | 207 | 19.7 | 802 | 80.4 | 0.31 | 6.19 |
+| train | `h2r_set3_loop` | 96.8 | 92.5 | 96.9 | 93.2 | 93.0 | 1.90 | 7.59 | 35.4 | 104 | 13.2 | 493 | 57.9 | 0.23 | 5.30 |
+| test | Baseline | 76.7 | 69.5 | 83.0 | 71.1 | 82.5 | 1.33 | 7.13 | 28.4 | 113 | 25.4 | 873 | 80.5 | 0.31 | 6.60 |
+| test | `h2r_set3` | 98.5 | 95.1 | 98.5 | 95.4 | 93.7 | 1.63 | 11.17 | 32.2 | 188 | 19.0 | 781 | 72.9 | 0.33 | 6.39 |
+| test | `h2r_set3_loop` | 98.4 | 95.4 | 98.4 | 95.6 | 93.7 | 1.49 | 7.23 | 30.8 | 98 | 12.3 | 468 | 51.7 | 0.25 | 5.49 |
+
+The cases without HOT3D are the runs of record of 2026-12-17 and 18 and were not run again; this tree gave twelve
+of them again with each recipe, 240 of 240 episodes equal to the rows of record in every column.
+
+Two options of `h2r_set3` were run on the cases without HOT3D only (train 8,154, test 1,238 cases); their rows
+stand here beside the recipe's row on the same cases:
+
+| | | SR-Mean | SR-Max | SR-Obj-Mean | SR-Obj-Max | AUC10 | wrist acc | wrist ang acc | wrist jerk | wrist rot jerk | finger acc | finger jerk | keypoint jerk | CCR | force fluct |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | train | `h2r_set3` | 96.8 | 93.0 | 97.0 | 93.8 | 93.3 | 2.16 | 12.10 | 39.6 | 207 | 19.9 | 807 | 81.1 | 0.29 | 6.20 |
-| train | `h2r_set3_loop` | 96.7 | 92.7 | 96.9 | 93.4 | 93.1 | 1.91 | 7.58 | 35.6 | 104 | 13.3 | 496 | 58.4 | 0.23 | 5.31 |
 | train | `h2r_set3 hold_unsupported=false` | 96.1 | 92.2 | 96.1 | 92.4 | 93.1 | 2.13 | 11.59 | 38.9 | 193 | 19.6 | 808 | 81.3 | 0.29 | 6.22 |
-| test | Baseline | 79.0 | 72.4 | 85.6 | 74.1 | 83.9 | 1.31 | 7.00 | 28.1 | 112 | 25.0 | 856 | 78.6 | 0.30 | 6.63 |
 | test | `h2r_set3` | 98.5 | 95.3 | 98.5 | 95.6 | 93.8 | 1.64 | 11.19 | 32.5 | 188 | 19.1 | 787 | 73.5 | 0.33 | 6.45 |
-| test | `h2r_set3_loop` | 98.5 | 95.6 | 98.5 | 95.8 | 93.7 | 1.49 | 7.25 | 31.0 | 99 | 12.4 | 471 | 52.1 | 0.25 | 5.53 |
 | test | `h2r_set3 hold_unsupported=false` | 98.4 | 95.5 | 98.4 | 95.5 | 93.7 | 1.63 | 11.09 | 32.3 | 185 | 19.1 | 787 | 73.6 | 0.32 | 6.46 |
 | test | `h2r_set3`, hold beyond the hand limits (cut) | 98.4 | 95.2 | 98.5 | 95.6 | 93.8 | 1.63 | 11.17 | 32.5 | 188 | 19.1 | 786 | 73.4 | 0.33 | 6.45 |
 
-The last row is an option that was declared for the test split with the others and is not in this tree: the
-hold kept on however far the human hand goes. It was not run over the train split with this recipe; on test it
-changed two cases, both for the worse (SR-Mean -0.08 ± 0.08 points per case over the split, SR-Max -0.16 ±
-0.11), and was cut.
+The last row is an option that was declared for the test split with the others and is not in this tree: the hold
+kept on however far the human hand goes. It was not run over the train split with this recipe; on test it changed
+two cases, both for the worse (SR-Mean -0.08 ± 0.08 points per case over the 1,238 cases, SR-Max -0.16 ± 0.11),
+and was cut.
 
 | SR-Mean / SR-Max by dataset | train cases | Baseline | `h2r_set3` | `h2r_set3_loop` | test cases | Baseline | `h2r_set3` | `h2r_set3_loop` |
 |---|---|---|---|---|---|---|---|---|
 | DexCanvas | 5,594 | 66.6 / 72.0 | 95.9 / 92.2 | 95.8 / 92.3 | 482 | 81.1 / 80.2 | 100.0 / 99.0 | 100.0 / 99.2 |
+| HOT3D | 572 | 51.2 / 41.8 | 97.1 / 89.0 | 96.9 / 89.7 | 73 | 38.2 / 20.3 | 97.3 / 91.6 | 96.8 / 91.8 |
 | HRDexDB | 161 | 84.5 / 85.2 | 98.8 / 89.8 | 98.9 / 89.1 | 31 | 91.3 / 93.9 | 100.0 / 99.7 | 100.0 / 100.0 |
 | OakInk2 | 376 | 84.2 / 80.1 | 98.9 / 97.3 | 98.8 / 96.8 | 189 | 73.1 / 65.4 | 96.0 / 90.7 | 95.9 / 90.4 |
 | TACO | 2,023 | 87.2 / 84.3 | 98.7 / 94.8 | 98.8 / 93.4 | 536 | 78.5 / 66.7 | 98.0 / 93.4 | 97.9 / 93.9 |
 
-On the test split every row is ahead of the Baseline on every dataset and in all four rates; on the train split
-in both rates of the table above on every dataset. What the test split says against the train split, as it is:
+On both splits both recipes are ahead of the Baseline on every dataset and in all four rates. What the test split
+says against the train split, as it is:
 
-- The two recipes are level on success on test (SR-Max 95.3 and 95.6; per case the loop variant is -0.06 ± 0.11
-  points in SR-Mean and +0.25 ± 0.23 in SR-Max); on train the headline led (93.0 against 92.7). The loop variant
+- The two recipes are level on success on test (SR-Max 95.1 and 95.4; per case the loop variant is -0.08 ± 0.11
+  points in SR-Mean and +0.24 ± 0.22 in SR-Max); on train the headline led (92.8 against 92.5). The loop variant
   is the smoother one on both.
-- **The hold gains on train and not on test.** On train it changes 605 of the 8,154 cases and raises their
-  SR-Mean / SR-Max from 59.4 / 35.3 to 69.6 / 46.8 with `h2r_set3` (+0.7 / +0.8 over the whole split). On test it
-  changes 15 cases: their SR-Mean rises from 84.0 to 90.7 and SR-Obj-Max from 74.0 to 79.3, and their SR-Max falls
-  from 74.0 to 58.7: the object is kept, and the hand that keeps it is further from the human's (mean fingertip
-  distance 1.8 -> 2.5 cm, wrist rotation error 5 -> 14 deg on those cases). Over the split that is a tie: SR-Mean
-  +0.08 ± 0.07 points per case, SR-Max -0.19 ± 0.14. On the held train cases the same cost is 1.9 -> 2.5 cm and
-  4 -> 9 deg, and wrist angular acceleration is +55 % without the loop and +17 to +20 % with it.
-- `h2r_set3`'s contact chattering rate is under the Baseline's on train (0.29 against 0.30) and above it on test
-  (0.33 against 0.30).
+- **The hold gains on train and not on test.** Among the cases without HOT3D, on train it changes 605 of the
+  8,154 cases and raises their SR-Mean / SR-Max from 59.4 / 35.3 to 69.6 / 46.8 with `h2r_set3` (+0.7 / +0.8 over
+  the 8,154 cases). On test it changes 15 cases: their SR-Mean rises from 84.0 to 90.7 and SR-Obj-Max from 74.0
+  to 79.3, and their SR-Max falls from 74.0 to 58.7: the object is kept, and the hand that keeps it is further
+  from the human's (mean fingertip distance 1.8 -> 2.5 cm, wrist rotation error 5 -> 14 deg on those cases). Over
+  the 1,238 cases that is a tie: SR-Mean +0.08 ± 0.07 points per case, SR-Max -0.19 ± 0.14. On the held train
+  cases the same cost is 1.9 -> 2.5 cm and 4 -> 9 deg, and wrist angular acceleration is +55 % without the loop
+  and +17 to +20 % with it. Of HOT3D's references the hold edits none, on either split and with either recipe.
+- `h2r_set3`'s contact chattering rate is level with the Baseline's on train (0.31 for both; without the HOT3D
+  cases 0.29 against 0.30) and above it on test (0.33 against 0.31).
 
 **Checking a run of yours.** The tables of every row above, one line per case and evaluation seed (the four
 success flags, AUC10, the action-quality columns), are in the example dataset
-(`https://huggingface.co/datasets/retarget/retarget_example`), 22 csv files in the folder
+(`https://huggingface.co/datasets/retarget/retarget_example`), in the csv files of the folder
 `processed/dexretargetbench/tables/`; `processed/dexretargetbench/README.md`, one folder above them, says which
-file is which row. To fetch the tables and that README alone into `<dataset>`:
+file is which row. The HOT3D cases of a row are in a file of their own, the row's file name with `_hot3d`
+before `.csv`. To fetch the tables and that README alone into `<dataset>`:
 
 ```bash
 uvx --from huggingface_hub hf download retarget/retarget_example --repo-type dataset --local-dir <dataset> \
@@ -610,30 +649,36 @@ targets as the tree of the runs of record), and of the test split only those fou
 
 Measured on machines with 128 CPUs (64 cores), no GPU.
 
-- **Set 1, 40 cases (640 s of demonstration):** build one case at a time with 60 planner threads (`plan_h2r.py
-  --threads 60`; the plan does not depend on the number): reference 9.5 s per case, plan 507 s per case on average
-  (median 345 s, longest 1,951 s), 5.7 machine-hours for the suite. Evaluation one case at a time, its ten seeds at
-  once with 6 planner threads each: 644 s per case on average (48 s per second of motion), about 8.7 machine-hours
-  for the suite. A reader's sample of 12 cases, on 128 CPUs of a larger machine beside other jobs: processing time
-  34.5 times the motion's length (32.3 for the 40 cases at planner seed 0 here), evaluation 51 s per second of
-  motion.
-- **Set 3, online:** six cases at a time, each on about 20 CPUs with 2 planner threads per seed: 566 s per case on
-  average (median 416 s; the cases average 3.4 s of motion, 176 s per second of motion). The train split's 8,154
-  cases took about 214 machine-hours. On the test split the server waited for the controller 15.3 s per second
-  of motion and episode with `h2r_set3` and 13.8 s with `h2r_set3_loop`: 212 h and 192 h summed over the split's
-  12,380 episodes, about 35 and 32 machine-hours at six cases a machine.
+- **Set 1, the 40 cases without HOT3D (640 s of demonstration):** build one case at a time with 60 planner
+  threads (`plan_h2r.py --threads 60`; the plan does not depend on the number): reference 9.5 s per case, plan
+  507 s per case on average (median 345 s, longest 1,951 s), 5.7 machine-hours for the forty. Evaluation one case
+  at a time, its ten seeds at once with 6 planner threads each: the server waits for the controller 780 s per
+  case on average (median 690 s; 48.8 s per second of motion), about 8.7 machine-hours for the forty. A reader's
+  sample of 12 cases, on 128 CPUs of a larger machine beside other jobs: processing time 34.5 times the motion's
+  length (32.3 for the 40 cases at planner seed 0 here), evaluation 51 s per second of motion. The ten HOT3D
+  cases (68.8 s of demonstration), built and evaluated the same way: references 58 s and plans 1,183 s in all at
+  planner seed 0, evaluation 194 s per case on average (28.3 s per second of motion); with them the suite's
+  processing time at that seed is 30.9 times the motion's length (21,919 s for 709 s).
+- **Set 3, online, the cases without HOT3D:** six cases at a time, each on about 20 CPUs with 2 planner threads
+  per seed: 566 s per case on average (median 416 s; the cases average 3.4 s of motion, 176 s per second of
+  motion). The train split's 8,154 cases took about 214 machine-hours. On the test split's 1,238 cases the server
+  waited for the controller 15.3 s per second of motion and episode with `h2r_set3` and 13.8 s with
+  `h2r_set3_loop`: 212 h and 192 h summed over their 12,380 episodes, about 35 and 32 machine-hours at six cases
+  a machine. The HOT3D cases were run on machines with 384 CPUs, up to nine cases at a time with the CPUs divided
+  among them (42 to a controller with nine, more with fewer; `num_threads=0`): the server waited 12.8 s per
+  second of motion and episode with `h2r_set3` and 13.3 s with `h2r_set3_loop` on the 73 test cases, 14.5 s and
+  14.4 s on the 572 train cases.
 - With `simulator=unisim planner_idle_hand=true` the controller took 1.25 times as long as the default on the
   same machines and threads (Set 3 train sample, loop recipe without the hold; 1.11 times on the eight cases of
   "Either simulator"); UniSim's worlds carry the idle hand, which the default leaves out.
 
 ## Known limits
 
-- **Still worse than the Baseline:** Set 1's contact chattering rate (0.70-0.71 against 0.24). For `h2r_set3` the
+- **Still worse than the Baseline:** Set 1's contact chattering rate (0.63 against 0.22). For `h2r_set3` the
   four wrist smoothness columns (acceleration, angular acceleration, jerk, rotation jerk) on both splits, and on
   test the contact chattering rate. `h2r_set3_loop` brings wrist rotation jerk under the Baseline's on both splits
-  and wrist angular acceleration on train (on test 7.25 against 7.00), and leaves wrist acceleration and jerk
+  and wrist angular acceleration on train (on test 7.23 against 7.13), and leaves wrist acceleration and jerk
   above.
-- The HOT3D cases of both suites were not run.
 - Only the benchmark's `sharpa_wave` hands on free wrists are supported.
 - A prebuilt reference belongs to the tree and recipe that built it: a file built by another revision of the
   module, with other settings, with another MuJoCo version or without the recipe's hold is refused
@@ -643,9 +688,9 @@ Measured on machines with 128 CPUs (64 cores), no GPU.
 
 Things that were tried and are not in this tree:
 
-- **A payload lead in the reference** (targets that lead the object's weight): level on Set 1's success rates over
-  three planner seeds (99.0 / 97.9 against 99.9 / 97.9) with a higher AUC (92.6 against 92.1); one more code path
-  for no change in success.
+- **A payload lead in the reference** (targets that lead the object's weight): level on the success rates of Set
+  1's forty cases without HOT3D over three planner seeds (99.0 / 97.9 against 99.9 / 97.9) with a higher AUC
+  (92.6 against 92.1); one more code path for no change in success.
 - **An alternative grip for lifts**, offered to a tick that is planned again: it helps where the default grip
   loses the object and costs where the default passes; under the loop its switch must be eased in, since a stiff
   wrist takes a jump of its set-point in one tick.
